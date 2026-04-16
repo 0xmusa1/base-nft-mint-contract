@@ -1,66 +1,46 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-// ERC721A (gas optimized)
-import "erc721a/contracts/ERC721A.sol";
+// ERC721A
+import "https://cdn.jsdelivr.net/npm/erc721a@4.3.0/contracts/ERC721A.sol";
 
-import "@openzeppelin/contracts/access/Ownable.sol";
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+// OpenZeppelin (DOĞRU VERSİYON)
+import "https://cdn.jsdelivr.net/npm/@openzeppelin/contracts@4.9.5/access/Ownable.sol";
+import "https://cdn.jsdelivr.net/npm/@openzeppelin/contracts@4.9.5/security/ReentrancyGuard.sol";
 
-contract BaseMintNFT is ERC721A, Ownable, ReentrancyGuard {
+contract NFT is ERC721A, Ownable, ReentrancyGuard {
 
-    uint256 public maxSupply = 10000;
+    uint256 public maxSupply = 1000;
     uint256 public mintPrice = 0.001 ether;
-    uint256 public maxPerWallet = 5;
 
-    bool public publicMintOpen = false;
+    bool public mintOpen = false;
 
     string private baseTokenURI;
 
     mapping(address => uint256) public minted;
 
-    constructor(string memory _baseURI) ERC721A("BaseMintNFT", "BMN") {
-        baseTokenURI = _baseURI;
-    }
+    constructor() ERC721A("BaseNFT", "BNFT") {}
 
-    // 🔥 Public Mint
     function mint(uint256 quantity) external payable nonReentrant {
-        require(publicMintOpen, "Mint closed");
-        require(totalSupply() + quantity <= maxSupply, "Max supply reached");
-        require(minted[msg.sender] + quantity <= maxPerWallet, "Limit exceeded");
-        require(msg.value >= mintPrice * quantity, "Not enough ETH");
-
-        minted[msg.sender] += quantity;
+        require(mintOpen, "Closed");
+        require(totalSupply() + quantity <= maxSupply, "Max");
+        require(msg.value >= mintPrice * quantity, "ETH");
 
         _safeMint(msg.sender, quantity);
     }
 
-    // 🔒 Owner mint (airdrop vs)
-    function ownerMint(address to, uint256 quantity) external onlyOwner {
-        require(totalSupply() + quantity <= maxSupply, "Max supply reached");
-        _safeMint(to, quantity);
-    }
-
-    // 🔧 Ayarlar
-    function setMintPrice(uint256 _price) external onlyOwner {
-        mintPrice = _price;
-    }
-
     function toggleMint() external onlyOwner {
-        publicMintOpen = !publicMintOpen;
+        mintOpen = !mintOpen;
     }
 
-    function setBaseURI(string memory _uri) external onlyOwner {
-        baseTokenURI = _uri;
+    function setBaseURI(string memory uri) external onlyOwner {
+        baseTokenURI = uri;
     }
 
-    // 💸 Withdraw
     function withdraw() external onlyOwner {
-        (bool success, ) = msg.sender.call{value: address(this).balance}("");
-        require(success, "Withdraw failed");
+        payable(owner()).transfer(address(this).balance);
     }
 
-    // 📦 Metadata
     function _baseURI() internal view override returns (string memory) {
         return baseTokenURI;
     }
